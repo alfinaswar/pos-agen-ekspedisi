@@ -304,18 +304,57 @@
                                             <i class="ti ti-photo me-1 text-primary"></i> Bukti Pembayaran
                                         </label>
                                         <input type="file"
-                                               class="form-control @error('BuktiBayar') is-invalid @enderror"
+                                               class="form-control @if($errors->has('BuktiBayar') || $errors->has('BuktiBayar.*')) is-invalid @endif"
                                                id="BuktiBayar"
-                                               name="BuktiBayar"
-                                               accept="image/*,.pdf">
+                                               name="BuktiBayar[]"
+                                               accept="image/*,.pdf"
+                                               multiple>
                                         <div class="form-text text-muted mt-1">
-                                            <i class="ti ti-info-circle me-1"></i>Format: JPG, PNG, atau PDF (Maks. 2MB).
+                                            <i class="ti ti-info-circle me-1"></i>Format: JPG, PNG, atau PDF (Maks. 2MB per file, bisa tambah lebih dari 1 file).
                                         </div>
                                         @error('BuktiBayar')
                                             <div class="invalid-feedback d-block error-fade-in">
                                                 <i class="ti ti-alert-circle me-1"></i>{{ $message }}
                                             </div>
                                         @enderror
+                                        @error('BuktiBayar.*')
+                                            <div class="invalid-feedback d-block error-fade-in">
+                                                <i class="ti ti-alert-circle me-1"></i>{{ $message }}
+                                            </div>
+                                        @enderror
+                                        <div id="BuktiBayarPreview" class="d-flex flex-wrap gap-2 mt-2"></div>
+
+                                        @if(count($transaksi->bukti_bayar_list) > 0)
+                                            <div class="mt-3">
+                                                <div class="small fw-semibold text-muted mb-2">
+                                                    Bukti Pembayaran Saat Ini ({{ count($transaksi->bukti_bayar_list) }} file):
+                                                </div>
+                                                <div class="d-flex flex-wrap gap-2">
+                                                    @foreach($transaksi->bukti_bayar_list as $idx => $filePath)
+                                                        @php
+                                                            $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+                                                            $isImg = in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp']);
+                                                        @endphp
+                                                        <div class="border rounded p-2 bg-light d-flex flex-column align-items-center" style="width: 130px;">
+                                                            <a href="{{ asset('storage/' . $filePath) }}" target="_blank" class="mb-2 text-decoration-none text-center">
+                                                                @if($isImg)
+                                                                    <img src="{{ asset('storage/' . $filePath) }}" alt="Bukti {{ $idx + 1 }}" class="rounded border" style="height: 64px; width: 100%; object-fit: cover;">
+                                                                @else
+                                                                    <div class="d-flex align-items-center justify-content-center border rounded bg-white text-danger" style="height: 64px; width: 110px;">
+                                                                        <i class="ti ti-file-type-pdf fs-2"></i>
+                                                                    </div>
+                                                                @endif
+                                                                <div class="small text-truncate mt-1" style="max-width: 110px;">File {{ $idx + 1 }}</div>
+                                                            </a>
+                                                            <div class="form-check form-check-inline m-0">
+                                                                <input class="form-check-input" type="checkbox" name="delete_bukti_bayar[]" value="{{ $filePath }}" id="del_bukti_{{ $idx }}">
+                                                                <label class="form-check-label small text-danger" for="del_bukti_{{ $idx }}">Hapus</label>
+                                                            </div>
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+                                            </div>
+                                        @endif
                                     </div>
 
                                     <!-- Field Baru: StatusTransaksi -->
@@ -519,6 +558,76 @@
 
         // Jalankan saat user mengganti pilihan
         metodeSelect.addEventListener('change', toggleMetodeFields);
+
+        // 3. Preview Multiple File Baru Bukti Pembayaran
+        const buktiBayarInput = document.getElementById('BuktiBayar');
+        const buktiBayarPreview = document.getElementById('BuktiBayarPreview');
+        let activeObjectUrls = [];
+
+        function renderBuktiBayarPreview() {
+            activeObjectUrls.forEach(u => URL.revokeObjectURL(u));
+            activeObjectUrls = [];
+            buktiBayarPreview.innerHTML = '';
+            const files = Array.from(buktiBayarInput.files || []);
+            files.forEach((file, index) => {
+                const card = document.createElement('div');
+                card.className = 'position-relative border rounded p-2 bg-light d-flex flex-column align-items-center';
+                card.style.width = '120px';
+
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'btn btn-danger btn-sm position-absolute top-0 end-0 m-1 p-0 d-flex align-items-center justify-content-center';
+                removeBtn.style.width = '20px';
+                removeBtn.style.height = '20px';
+                removeBtn.title = 'Hapus file ini';
+                removeBtn.innerHTML = '<i class="ti ti-x" style="font-size: 12px;"></i>';
+                removeBtn.addEventListener('click', () => {
+                    const dt = new DataTransfer();
+                    Array.from(buktiBayarInput.files).forEach((f, i) => {
+                        if (i !== index) dt.items.add(f);
+                    });
+                    buktiBayarInput.files = dt.files;
+                    renderBuktiBayarPreview();
+                });
+                card.appendChild(removeBtn);
+
+                if (file.type.startsWith('image/')) {
+                    const url = URL.createObjectURL(file);
+                    activeObjectUrls.push(url);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.target = '_blank';
+                    const img = document.createElement('img');
+                    img.src = url;
+                    img.alt = file.name;
+                    img.className = 'rounded border';
+                    img.style.height = '70px';
+                    img.style.width = '100px';
+                    img.style.objectFit = 'cover';
+                    link.appendChild(img);
+                    card.appendChild(link);
+                } else {
+                    const iconBox = document.createElement('div');
+                    iconBox.className = 'd-flex align-items-center justify-content-center border rounded bg-white text-danger';
+                    iconBox.style.height = '70px';
+                    iconBox.style.width = '100px';
+                    iconBox.innerHTML = '<i class="ti ti-file-type-pdf fs-2"></i>';
+                    card.appendChild(iconBox);
+                }
+
+                const nameEl = document.createElement('div');
+                nameEl.className = 'small text-truncate mt-1 w-100 text-center';
+                nameEl.title = file.name;
+                nameEl.textContent = file.name;
+                card.appendChild(nameEl);
+
+                buktiBayarPreview.appendChild(card);
+            });
+        }
+
+        if (buktiBayarInput && buktiBayarPreview) {
+            buktiBayarInput.addEventListener('change', renderBuktiBayarPreview);
+        }
     });
 </script>
 @endsection

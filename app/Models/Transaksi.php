@@ -75,4 +75,29 @@ class Transaksi extends Model
     {
         return $this->belongsTo(Divisi::class, 'Divisi');
     }
+
+    /**
+     * Normalisasi kolom BuktiBayar agar selalu mengembalikan array path file,
+     * baik untuk data lama (single string) maupun data baru (JSON array).
+     */
+    public function getBuktiBayarListAttribute(): array
+    {
+        $raw = $this->BuktiBayar;
+
+        if (empty($raw)) {
+            return [];
+        }
+
+        if (is_array($raw)) {
+            return array_values(array_filter($raw));
+        }
+
+        $decoded = json_decode($raw, true);
+        if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+            return array_values(array_filter($decoded));
+        }
+
+        // Data lama berupa single string path
+        return [$raw];
+    }
 }
