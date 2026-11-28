@@ -75,7 +75,7 @@ class LaporanController extends Controller
                 ->groupBy('Divisi')
                 ->get();
 
-            $data = $data->sortByDesc('jumlah_transaksi')->values();
+            $data = $data->sortByDesc('total_pendapatan')->values();
             $chartLabels = $data->pluck('getDivisi.Nama')->map(fn($n) => $n ?: 'Tanpa Divisi')->toArray();
             $expeditionNames = Ekspedisi::pluck('NamaEkspedisi', 'id')->toArray();
 
