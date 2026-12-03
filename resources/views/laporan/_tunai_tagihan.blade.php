@@ -136,6 +136,10 @@
                     <button type="submit" class="btn btn-primary px-3">
                         <i class="ti ti-search me-1"></i>Tampilkan
                     </button>
+                    <a href="{{ route('laporan.index', ['type' => 'tunai_tagihan', 'tanggal' => date('Y-m')]) }}"
+                       class="btn btn-outline-secondary px-3" title="Reset Filter">
+                        <i class="ti ti-refresh me-1"></i>Reset
+                    </a>
                     <a href="{{ route('laporan.export', ['type' => 'tunai_tagihan', 'tanggal' => $tanggal, 'metode' => $metode, 'admin_id' => $adminId]) }}"
                        class="btn btn-success px-3">
                         <i class="ti ti-file-export me-1"></i>Export Excel
