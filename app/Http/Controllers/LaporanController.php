@@ -198,35 +198,6 @@ class LaporanController extends Controller
         // Ambil kode tenant dari user login
         $kodeTenant = Auth::user()->KodeTenant;
 
-        if ($type === 'tunai_tagihan') {
-            $metode = $request->get('metode', 'semua');
-            if (!in_array($metode, ['semua', 'Tunai', 'Tagihan'], true)) {
-                $metode = 'semua';
-            }
-            $adminId = $request->get('admin_id');
-
-            $tunaiTagihan = $this->buildTunaiTagihanData($kodeTenant, $date, $metode, $adminId);
-
-            return view('laporan.index', [
-                'type' => $type,
-                'tanggal' => $date->format('Y-m'),
-                'metode' => $metode,
-                'adminId' => $adminId,
-                'kasirUsers' => $tunaiTagihan['kasirUsers'],
-                'ttSummary' => $tunaiTagihan['summary'],
-                'ttAdmins' => $tunaiTagihan['adminRows'],
-                'ttWeekLabels' => $tunaiTagihan['weekLabels'],
-                // Defaults for unused shared variables
-                'data' => collect(),
-                'dataWithPercentage' => collect(),
-                'totalTransaksi' => 0,
-                'totalPendapatan' => 0,
-                'chartLabels' => [],
-                'chartData' => [],
-                'expeditionNames' => [],
-            ]);
-        }
-
         // 1. Tentukan range & nama file
         if ($type === 'harian') {
             $startDate = $date->copy()->startOfDay();
