@@ -12,7 +12,7 @@ class MasterPaketHargaController extends Controller
     public function Index(Request $Request)
     {
         if ($Request->ajax()) {
-            $Query = MasterPaketHarga::latest('CreatedAt');
+            $Query = MasterPaketHarga::latest('created_at');
 
             return DataTables::of($Query)
                 ->addIndexColumn()

@@ -120,8 +120,6 @@
                         </a>
                     </li>
 
-                    {{-- Hanya menu Pendaftaran --}}
-
                     <li class="nav-item">
                         <a href="{{ route('tenant.index') }}"
                            class="nav-link {{ request()->routeIs('tenant.*') ? 'active' : '' }}">
@@ -129,13 +127,20 @@
                             <p>Tenant</p>
                         </a>
                     </li>
- <li class="nav-item">
-    <a href="{{ route('tagihan-pembayaran.index') }}"
-       class="nav-link {{ request()->routeIs('tagihan-pembayaran.*') ? 'active' : '' }}">
-        <i class="nav-icon bi bi-receipt"></i>
-        <p>Tagihan</p>
-    </a>
-</li>
+                    <li class="nav-item">
+                        <a href="{{ route('tagihan-pembayaran.index') }}"
+                           class="nav-link {{ request()->routeIs('tagihan-pembayaran.*') ? 'active' : '' }}">
+                            <i class="nav-icon bi bi-receipt"></i>
+                            <p>Tagihan</p>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('master-paket-harga.index') }}"
+                           class="nav-link {{ request()->routeIs('master-paket-harga.*') ? 'active' : '' }}">
+                            <i class="nav-icon bi bi-box-seam"></i>
+                            <p>Paket Harga</p>
+                        </a>
+                    </li>
 
                 </ul>
             </nav>

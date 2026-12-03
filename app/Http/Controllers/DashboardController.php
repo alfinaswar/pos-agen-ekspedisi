@@ -202,9 +202,18 @@ class DashboardController extends Controller
             ->whereMonth('TanggalPembayaran', $Now->month)
             ->sum('JumlahTagihan');
 
+        $LastMonth = $Now->copy()->subMonth();
+        $PendapatanBulanLalu = TagihanPembayaran::where('StatusPembayaran', 'Lunas')
+            ->whereYear('TanggalPembayaran', $LastMonth->year)
+            ->whereMonth('TanggalPembayaran', $LastMonth->month)
+            ->sum('JumlahTagihan');
+        $GrowthPendapatan = $PendapatanBulanLalu > 0
+            ? round((($PendapatanBulanIni - $PendapatanBulanLalu) / $PendapatanBulanLalu) * 100, 1)
+            : ($PendapatanBulanIni > 0 ? 100.0 : 0.0);
+
         // 3. Tagihan
         $TotalTagihanBelumBayar = TagihanPembayaran::where('StatusPembayaran', 'Belum Bayar')->count();
-        $NominalBelumBayar = TagihanPembayaran::where('StatusPembayaran', 'Belum Bayar')->sum('JumlahTagihan');
+        $NominalBelumBayar = TagihanPembayaran::whereIn('StatusPembayaran', ['Belum Bayar', 'Terlambat'])->sum('JumlahTagihan');
         $TotalTagihanTerlambat = TagihanPembayaran::where('StatusPembayaran', 'Terlambat')->count();
 
         // 4. Pendaftaran Pending
@@ -216,16 +225,26 @@ class DashboardController extends Controller
             ->whereBetween('TanggalAkhirSubscription', [$Now, $Now->copy()->addDays(7)])
             ->count();
 
-        // 6. Pertumbuhan Tenant (6 bulan terakhir)
+        // 6. Pertumbuhan Tenant & Pendapatan SaaS (6 bulan terakhir)
         $PertumbuhanTenant = [];
+        $Pendapatan6Bulan = [];
         for ($Index = 5; $Index >= 0; $Index--) {
             $Month = $Now->copy()->subMonths($Index);
             $Count = Tenant::whereYear('created_at', $Month->year)
                 ->whereMonth('created_at', $Month->month)
                 ->count();
+            $Rev = (float) TagihanPembayaran::where('StatusPembayaran', 'Lunas')
+                ->whereYear('TanggalPembayaran', $Month->year)
+                ->whereMonth('TanggalPembayaran', $Month->month)
+                ->sum('JumlahTagihan');
+
             $PertumbuhanTenant[] = [
                 'Month' => $Month->format('M Y'),
-                'Count' => $Count
+                'Count' => $Count,
+            ];
+            $Pendapatan6Bulan[] = [
+                'Month' => $Month->format('M Y'),
+                'Total' => $Rev,
             ];
         }
 
@@ -235,16 +254,83 @@ class DashboardController extends Controller
             ->groupBy('KodeTenant')
             ->orderBy('TotalRevenue', 'desc')
             ->limit(5)
-            ->with(['Tenant' => function($q) {
-                $q->select('id', 'Kode', 'Nama');
+            ->with(['Tenant' => function ($q) {
+                $q->select('id', 'Kode', 'Nama', 'StatusSubscription');
             }])
             ->get()
-            ->map(function($tp) {
+            ->map(function ($tp) {
                 return [
-                    'TenantId' => $tp->TenantId,
-                    'KodeTenant' => $tp->Tenant ? $tp->Tenant->Kode : null,
+                    'TenantId' => $tp->Tenant ? $tp->Tenant->id : null,
+                    'KodeTenant' => $tp->Tenant ? $tp->Tenant->Kode : $tp->KodeTenant,
                     'NamaTenant' => $tp->Tenant ? $tp->Tenant->Nama : null,
+                    'StatusSubscription' => $tp->Tenant ? $tp->Tenant->StatusSubscription : null,
                     'TotalRevenue' => $tp->TotalRevenue,
+                ];
+            });
+
+        // 8. Tenant Akan Habis (<= 7 hari) atau Expired
+        $TenantExpiringList = Tenant::where(function ($q) use ($Now) {
+                $q->where('StatusSubscription', 'Expired')
+                    ->orWhere(function ($q2) use ($Now) {
+                        $q2->where('StatusSubscription', 'Aktif')
+                            ->whereNotNull('TanggalAkhirSubscription')
+                            ->where('TanggalAkhirSubscription', '<=', $Now->copy()->addDays(7));
+                    });
+            })
+            ->orderBy('TanggalAkhirSubscription', 'asc')
+            ->limit(8)
+            ->get(['id', 'Kode', 'Nama', 'StatusSubscription', 'TanggalAkhirSubscription'])
+            ->map(function ($t) {
+                return [
+                    'id' => $t->id,
+                    'Kode' => $t->Kode,
+                    'Nama' => $t->Nama,
+                    'StatusSubscription' => $t->StatusSubscription,
+                    'TanggalAkhirSubscription' => $t->TanggalAkhirSubscription
+                        ? Carbon::parse($t->TanggalAkhirSubscription)->format('d M Y')
+                        : '-',
+                    'RemainingDays' => $t->GetRemainingDays(),
+                ];
+            });
+
+        // 9. Tagihan Perlu Tindak Lanjut (Belum Bayar / Terlambat / Menunggu Verifikasi)
+        $TagihanPendingList = TagihanPembayaran::with(['Tenant:id,Kode,Nama', 'getTenant:id,Kode,Nama'])
+            ->whereIn('StatusPembayaran', ['Belum Bayar', 'Terlambat', 'Menunggu Verifikasi'])
+            ->orderByRaw("FIELD(StatusPembayaran, 'Terlambat', 'Menunggu Verifikasi', 'Belum Bayar')")
+            ->orderBy('TanggalJatuhTempo', 'asc')
+            ->limit(8)
+            ->get(['id', 'NomorTagihan', 'KodeTenant', 'TenantId', 'JumlahTagihan', 'TanggalJatuhTempo', 'StatusPembayaran'])
+            ->map(function ($tp) {
+                $tenantModel = $tp->Tenant ?? $tp->getTenant;
+                return [
+                    'id' => $tp->id,
+                    'NomorTagihan' => $tp->NomorTagihan,
+                    'NamaTenant' => $tenantModel ? $tenantModel->Nama : ($tp->KodeTenant ?? 'N/A'),
+                    'KodeTenant' => $tenantModel ? $tenantModel->Kode : $tp->KodeTenant,
+                    'JumlahTagihan' => $tp->JumlahTagihan,
+                    'TanggalJatuhTempo' => $tp->TanggalJatuhTempo
+                        ? $tp->TanggalJatuhTempo->format('d M Y')
+                        : '-',
+                    'StatusPembayaran' => $tp->StatusPembayaran,
+                ];
+            });
+
+        // 10. Pendaftaran Tenant Terbaru (prioritas Pending)
+        $PendaftaranTerbaru = PendaftaranTenant::with('getPaket:id,NamaPaket')
+            ->orderByRaw("CASE WHEN Status = 'N/A' THEN 0 ELSE 1 END")
+            ->orderBy('created_at', 'desc')
+            ->limit(5)
+            ->get(['id', 'Kode', 'Nama', 'NamaPIC', 'Paket', 'Status', 'PaymentStatus', 'created_at'])
+            ->map(function ($p) {
+                return [
+                    'id' => $p->id,
+                    'Kode' => $p->Kode,
+                    'Nama' => $p->Nama,
+                    'NamaPIC' => $p->NamaPIC,
+                    'NamaPaket' => $p->getPaket ? $p->getPaket->NamaPaket : '-',
+                    'Status' => $p->Status,
+                    'PaymentStatus' => $p->PaymentStatus ?? 'PENDING',
+                    'Tanggal' => $p->created_at ? $p->created_at->format('d M Y') : '-',
                 ];
             });
 
@@ -256,6 +342,8 @@ class DashboardController extends Controller
             'TenantNonaktif' => $TenantNonaktif,
             'TotalPendapatan' => $TotalPendapatan,
             'PendapatanBulanIni' => $PendapatanBulanIni,
+            'PendapatanBulanLalu' => $PendapatanBulanLalu,
+            'GrowthPendapatan' => $GrowthPendapatan,
             'TotalTagihanBelumBayar' => $TotalTagihanBelumBayar,
             'NominalBelumBayar' => $NominalBelumBayar,
             'TotalTagihanTerlambat' => $TotalTagihanTerlambat,
@@ -263,7 +351,11 @@ class DashboardController extends Controller
             'PendaftaranHariIni' => $PendaftaranHariIni,
             'SubscriptionAkanHabis' => $SubscriptionAkanHabis,
             'PertumbuhanTenant' => $PertumbuhanTenant,
+            'Pendapatan6Bulan' => $Pendapatan6Bulan,
             'TopTenant' => $TopTenant,
+            'TenantExpiringList' => $TenantExpiringList,
+            'TagihanPendingList' => $TagihanPendingList,
+            'PendaftaranTerbaru' => $PendaftaranTerbaru,
         ];
 
         return view('dashboard-manajemen-tenant', compact('Data'));
