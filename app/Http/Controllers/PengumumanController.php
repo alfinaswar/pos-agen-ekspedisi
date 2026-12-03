@@ -145,8 +145,6 @@ class PengumumanController extends Controller
             if ($Pengumuman->Gambar && Storage::disk('public')->exists($Pengumuman->Gambar)) {
                 Storage::disk('public')->delete($Pengumuman->Gambar);
             }
-
-            // Soft delete dengan mencatat UserDelete
             $Pengumuman->UserDelete = Auth::user()->name ?? 'System';
             $Pengumuman->save();
             $Pengumuman->delete();

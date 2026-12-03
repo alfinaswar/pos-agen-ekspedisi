@@ -150,30 +150,34 @@
                                     <i class="ti ti-paperclip me-1"></i> Lampiran & Keterangan
                                 </h6>
 
-                                @if($transaksi->BuktiBayar)
+                                @if(count($transaksi->bukti_bayar_list) > 0)
                                 <div class="mb-4">
-                                    <label class="text-muted small mb-2 d-block">Bukti Pembayaran</label>
-                                    @php
-                                        $ext = strtolower(pathinfo($transaksi->BuktiBayar, PATHINFO_EXTENSION));
-                                    @endphp
-                                    @if(in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp']))
-                                        <a href="{{ asset('storage/' . $transaksi->BuktiBayar) }}" target="_blank" class="d-inline-block">
-                                            <img src="{{ asset('storage/' . $transaksi->BuktiBayar) }}"
-                                                 alt="Bukti Bayar"
-                                                 class="img-fluid rounded border"
-                                                 style="max-height: 200px; max-width: 100%; object-fit: contain; background: #f8f9fa;">
-                                        </a>
-                                    @elseif($ext === 'pdf')
-                                        <a href="{{ asset('storage/' . $transaksi->BuktiBayar) }}" target="_blank" class="btn btn-outline-danger d-flex align-items-center gap-2" style="max-width: 250px;">
-                                            <i class="ti ti-file-type-pdf fs-4"></i>
-                                            <span class="text-truncate">Lihat File PDF</span>
-                                        </a>
-                                    @else
-                                        <a href="{{ asset('storage/' . $transaksi->BuktiBayar) }}" target="_blank" class="btn btn-outline-secondary d-flex align-items-center gap-2" style="max-width: 250px;">
-                                            <i class="ti ti-file fs-4"></i>
-                                            <span class="text-truncate">Unduh File</span>
-                                        </a>
-                                    @endif
+                                    <label class="text-muted small mb-2 d-block">Bukti Pembayaran ({{ count($transaksi->bukti_bayar_list) }} file)</label>
+                                    <div class="d-flex flex-wrap gap-3">
+                                        @foreach($transaksi->bukti_bayar_list as $idx => $filePath)
+                                            @php
+                                                $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+                                            @endphp
+                                            @if(in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp']))
+                                                <a href="{{ asset('storage/' . $filePath) }}" target="_blank" class="d-inline-block">
+                                                    <img src="{{ asset('storage/' . $filePath) }}"
+                                                         alt="Bukti Bayar {{ $idx + 1 }}"
+                                                         class="img-fluid rounded border"
+                                                         style="max-height: 200px; max-width: 100%; object-fit: contain; background: #f8f9fa;">
+                                                </a>
+                                            @elseif($ext === 'pdf')
+                                                <a href="{{ asset('storage/' . $filePath) }}" target="_blank" class="btn btn-outline-danger d-flex align-items-center gap-2" style="max-width: 250px;">
+                                                    <i class="ti ti-file-type-pdf fs-4"></i>
+                                                    <span class="text-truncate">Lihat File PDF {{ $idx + 1 }}</span>
+                                                </a>
+                                            @else
+                                                <a href="{{ asset('storage/' . $filePath) }}" target="_blank" class="btn btn-outline-secondary d-flex align-items-center gap-2" style="max-width: 250px;">
+                                                    <i class="ti ti-file fs-4"></i>
+                                                    <span class="text-truncate">Unduh File {{ $idx + 1 }}</span>
+                                                </a>
+                                            @endif
+                                        @endforeach
+                                    </div>
                                 </div>
                                 @endif
 

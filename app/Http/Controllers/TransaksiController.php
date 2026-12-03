@@ -158,13 +158,14 @@ class TransaksiController extends Controller
                 })
                 ->addColumn('Bayar', function ($row) {
                     $kodeBayar = $row->NamaPengirim ? htmlspecialchars($row->NamaPengirim) : '<span class="text-muted">-</span>';
-                    if ($row->BuktiBayar) {
-                        $url = asset('storage/' . $row->BuktiBayar);
-                        $buktiLink = '<a href="' . $url . '" target="_blank" class="btn btn-sm btn-outline-info ms-1" title="Lihat / Unduh Bukti Bayar"><i class="ti ti-download"></i></a>';
-                    } else {
-                        $buktiLink = '';
+                    $files = $row->bukti_bayar_list;
+                    $buktiLinks = '';
+                    foreach ($files as $idx => $filePath) {
+                        $url = asset('storage/' . $filePath);
+                        $label = count($files) > 1 ? ' <span class="small">' . ($idx + 1) . '</span>' : '';
+                        $buktiLinks .= '<a href="' . $url . '" target="_blank" class="btn btn-sm btn-outline-info ms-1" title="Lihat / Unduh Bukti Bayar ' . ($idx + 1) . '"><i class="ti ti-download"></i>' . $label . '</a>';
                     }
-                    return $kodeBayar . ' ' . $buktiLink;
+                    return $kodeBayar . ($buktiLinks ? ' ' . $buktiLinks : '');
                 })
                 // ✅ TAMBAHKAN KOLOM "Tagihan" untuk menampilkan status tagihan jika metode pembayaran adalah "Tagihan"
                 ->addColumn('Tagihan', function ($row) {
@@ -219,7 +220,8 @@ class TransaksiController extends Controller
             'Pendapatan' => 'required|numeric|min:0',
             // 'KodeBayar'     => 'required_if:Metode,Non-Tunai|nullable|string|max:255',
             'NamaPengirim' => 'required|string|max:255',
-            'BuktiBayar' => 'required_if:Metode,Qris,Transfer|file|mimes:jpg,jpeg,png,pdf|max:2348',  // Wajib kalau Qris atau Transfer, maks 2MB
+            'BuktiBayar' => 'required_if:Metode,Qris,Transfer|nullable|array',
+            'BuktiBayar.*' => 'file|mimes:jpg,jpeg,png,pdf|max:2348',  // Wajib kalau Qris atau Transfer, maks 2MB per file
             'Keterangan' => 'nullable|string',
             'TanggalJatuhTempo' => 'required_if:Metode,Tagihan|nullable|date',
         ]);
@@ -241,10 +243,8 @@ class TransaksiController extends Controller
         $data['UserCreate'] = auth()->id();
 
         if ($request->hasFile('BuktiBayar')) {
-            $file = $request->file('BuktiBayar');
-            $fileName = time() . '_' . preg_replace('/[^A-Za-z0-9\-_\.]/', '', $file->getClientOriginalName());
-            $filePath = $file->storeAs('bukti-bayar', $fileName, 'public');
-            $data['BuktiBayar'] = $filePath;
+            $uploadedPaths = $this->storeBuktiBayarFiles($request->file('BuktiBayar'));
+            $data['BuktiBayar'] = json_encode($uploadedPaths);
         }
 
         Transaksi::create($data);
@@ -301,30 +301,42 @@ class TransaksiController extends Controller
             'Pendapatan' => 'required|numeric|min:0',
             // 'KodeBayar' => 'required_if:Metode,Non-Tunai|nullable|string|max:255',
             'NamaPengirim' => 'required|string|max:255',
-            'BuktiBayar' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:2048',
+            'BuktiBayar' => 'nullable|array',
+            'BuktiBayar.*' => 'file|mimes:jpg,jpeg,png,pdf|max:2048',
+            'delete_bukti_bayar' => 'nullable|array',
+            'delete_bukti_bayar.*' => 'string',
             'Keterangan' => 'nullable|string',
             'TanggalJatuhTempo' => 'required_if:Metode,Tagihan|nullable|date',
         ]);
 
-        $data = $request->except(['BuktiBayar']);
+        $data = $request->except(['BuktiBayar', 'delete_bukti_bayar']);
         $data['UserUpdate'] = auth()->id();
         // Tambahkan KodeTenant dari user yang sedang login (supaya update juga ikut konsisten multi tenant)
         $data['KodeTenant'] = auth()->user()->KodeTenant;
 
-        // 2. Handle Upload File Baru (dan Hapus File Lama)
-        if ($request->hasFile('BuktiBayar')) {
-            // Hapus file lama dari storage jika ada
-            if ($transaksi->BuktiBayar && Storage::disk('public')->exists($transaksi->BuktiBayar)) {
-                Storage::disk('public')->delete($transaksi->BuktiBayar);
-            }
+        // 2. Handle hapus file lama tertentu & tambah file baru (data lama tetap aman)
+        $existingFiles = $transaksi->bukti_bayar_list;
+        $filesToDelete = $request->input('delete_bukti_bayar', []);
 
-            $file = $request->file('BuktiBayar');
-            $fileName = time() . '_' . preg_replace('/[^A-Za-z0-9\-_\.]/', '', $file->getClientOriginalName());
-            $filePath = $file->storeAs('bukti-bayar', $fileName, 'public');
-            $data['BuktiBayar'] = $filePath;
-        } else {
-            // Jika tidak ada file baru, pastikan field tidak ter-overwrite jadi null
-            unset($data['BuktiBayar']);
+        if (!empty($filesToDelete)) {
+            $existingFiles = array_values(array_filter($existingFiles, function ($path) use ($filesToDelete) {
+                if (in_array($path, $filesToDelete, true)) {
+                    if (Storage::disk('public')->exists($path)) {
+                        Storage::disk('public')->delete($path);
+                    }
+                    return false;
+                }
+                return true;
+            }));
+        }
+
+        if ($request->hasFile('BuktiBayar')) {
+            $newPaths = $this->storeBuktiBayarFiles($request->file('BuktiBayar'));
+            $existingFiles = array_merge($existingFiles, $newPaths);
+        }
+
+        if (!empty($filesToDelete) || $request->hasFile('BuktiBayar')) {
+            $data['BuktiBayar'] = !empty($existingFiles) ? json_encode(array_values($existingFiles)) : null;
         }
 
         // 3. Update data
@@ -436,8 +448,10 @@ class TransaksiController extends Controller
     public function destroy(Transaksi $transaksi)
     {
         try {
-            if ($transaksi->BuktiBayar && Storage::disk('public')->exists($transaksi->BuktiBayar)) {
-                Storage::disk('public')->delete($transaksi->BuktiBayar);
+            foreach ($transaksi->bukti_bayar_list as $filePath) {
+                if (Storage::disk('public')->exists($filePath)) {
+                    Storage::disk('public')->delete($filePath);
+                }
             }
 
             $transaksi->update(['UserDelete' => auth()->id()]);
@@ -456,5 +470,19 @@ class TransaksiController extends Controller
                 'message' => 'Gagal menghapus data.'
             ], 500);
         }
+    }
+
+    /**
+     * Simpan array file bukti pembayaran ke storage public.
+     */
+    private function storeBuktiBayarFiles(array $files): array
+    {
+        $paths = [];
+        foreach ($files as $idx => $file) {
+            $cleanName = preg_replace('/[^A-Za-z0-9\-_\.]/', '', $file->getClientOriginalName());
+            $fileName = time() . '_' . ($idx + 1) . '_' . uniqid() . '_' . $cleanName;
+            $paths[] = $file->storeAs('bukti-bayar', $fileName, 'public');
+        }
+        return $paths;
     }
 }
