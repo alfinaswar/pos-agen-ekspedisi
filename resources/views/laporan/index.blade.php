@@ -20,32 +20,73 @@
         </div>
 
         <!-- Tabs -->
-        <ul class="nav nav-tabs mb-4 fw-semibold border border-primary-subtle rounded overflow-hidden" id="reportTabs" style="background: #f8f9fa;">
-            <li class="nav-item flex-fill text-center">
-                <a class="nav-link py-2 px-3 {{ $type === 'harian' ? 'active text-primary border-primary bg-white shadow-sm' : 'text-secondary' }}"
-                   href="{{ route('laporan.index', ['type' => 'harian', 'tanggal' => date('Y-m-d')]) }}">
-                    <i class="ti ti-calendar-stats me-1"></i> Harian
-                </a>
-            </li>
-            <li class="nav-item flex-fill text-center">
-                <a class="nav-link py-2 px-3 {{ $type === 'bulanan' ? 'active text-primary border-primary bg-white shadow-sm' : 'text-secondary' }}"
-                   href="{{ route('laporan.index', ['type' => 'bulanan', 'tanggal' => date('Y-m')]) }}">
-                    <i class="ti ti-calendar-month me-1"></i> Bulanan
-                </a>
-            </li>
-            <li class="nav-item flex-fill text-center">
-                <a class="nav-link py-2 px-3 {{ $type === 'per_user' ? 'active text-primary border-primary bg-white shadow-sm' : 'text-secondary' }}"
-                   href="{{ route('laporan.index', ['type' => 'per_user', 'tanggal' => date('Y-m')]) }}">
-                    <i class="ti ti-users me-1"></i> Per User
-                </a>
-            </li>
-            <li class="nav-item flex-fill text-center">
-                <a class="nav-link py-2 px-3 {{ $type === 'per_divisi' ? 'active text-primary border-primary bg-white shadow-sm' : 'text-secondary' }}"
-                   href="{{ route('laporan.index', ['type' => 'per_divisi', 'tanggal' => date('Y-m')]) }}">
-                    <i class="ti ti-building me-1"></i> Per Divisi
-                </a>
-            </li>
-        </ul>
+        <style>
+            .report-tabs-wrap {
+                background: #f1f5f9;
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                padding: 5px;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 4px;
+            }
+            .report-tab-item {
+                flex: 1 1 0;
+                min-width: 120px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                padding: 9px 14px;
+                border-radius: 8px;
+                font-size: 13.5px;
+                font-weight: 600;
+                color: #64748b;
+                text-decoration: none;
+                transition: all 0.15s ease;
+                white-space: nowrap;
+            }
+            .report-tab-item:hover {
+                color: #1e293b;
+                background: rgba(255, 255, 255, 0.65);
+            }
+            .report-tab-item.active {
+                background: #ffffff;
+                color: #1d5bd6;
+                box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+            }
+        </style>
+        <nav class="report-tabs-wrap mb-4" id="reportTabs" aria-label="Kategori Laporan">
+            <a class="report-tab-item {{ $type === 'harian' ? 'active' : '' }}"
+               href="{{ route('laporan.index', ['type' => 'harian', 'tanggal' => date('Y-m-d')]) }}">
+                <i class="ti ti-calendar-stats"></i>
+                <span>Harian</span>
+            </a>
+            <a class="report-tab-item {{ $type === 'bulanan' ? 'active' : '' }}"
+               href="{{ route('laporan.index', ['type' => 'bulanan', 'tanggal' => date('Y-m')]) }}">
+                <i class="ti ti-calendar-month"></i>
+                <span>Bulanan</span>
+            </a>
+            <a class="report-tab-item {{ $type === 'per_user' ? 'active' : '' }}"
+               href="{{ route('laporan.index', ['type' => 'per_user', 'tanggal' => date('Y-m')]) }}">
+                <i class="ti ti-users"></i>
+                <span>Per User</span>
+            </a>
+            <a class="report-tab-item {{ $type === 'per_divisi' ? 'active' : '' }}"
+               href="{{ route('laporan.index', ['type' => 'per_divisi', 'tanggal' => date('Y-m')]) }}">
+                <i class="ti ti-building"></i>
+                <span>Per Divisi</span>
+            </a>
+            <a class="report-tab-item {{ $type === 'tunai_tagihan' ? 'active' : '' }}"
+               href="{{ route('laporan.index', ['type' => 'tunai_tagihan', 'tanggal' => date('Y-m')]) }}">
+                <i class="ti ti-cash"></i>
+                <span>Tunai &amp; Tagihan</span>
+            </a>
+        </nav>
+
+        @if($type === 'tunai_tagihan')
+            @include('laporan._tunai_tagihan')
+        @else
 
         <!-- Filter Form -->
         <div class="card shadow-sm border-0 mb-4">
@@ -311,4 +352,5 @@
             renderMainChart();
         });
     </script>
+        @endif
 @endsection
